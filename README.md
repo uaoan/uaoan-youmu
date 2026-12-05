@@ -1,3 +1,7 @@
+# 网络修复版 1.1.0-web
+
+**请先阅读 [网络修复部署说明](网络修复部署说明.md)**。以下为原网页移植说明，其中关于不支持网络中转和 1.0.0 版本的部分已被新说明替代。
+
 # 优幕 Web（HTML + CSS + JavaScript）
 
 此项目从用户提供的 UYouMuPlayer 原始 Android/Windows 源码移植，保留原 UI、路由、播放器、弹幕、Anime4K-lite 与本地 HLS.js。取消 Gradle、Kotlin、JVM、Android、WebView 宿主依赖，改成浏览器桥接。静态部署无须 Node.js、npm、编译、数据库或运行后端。Node.js 仅用于可选开发自测。

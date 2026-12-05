@@ -799,6 +799,7 @@ Pages.settings = function (root) {
   g.appendChild(g3);
 
   var g4 = el('<div class="set-group"><div class="set-group-title">其他</div></div>');
+  if(App.platform==='web')g4.appendChild(setItem({icon:'info',label:'网络连接设置',sub:'配置 HTTPS 中转、测试仓库和跨域连接',arrow:true,onClick:function(){showNetworkSettings();}}));
   if(App.platform==='web')g4.appendChild(setItem({icon:'grid',label:'模块仓库地址',sub:'默认使用原项目仓库；可配置允许跨域的 HTTPS 索引',arrow:true,onClick:function(){var b=el('<div class="transfer-options"><input class="text-input" type="url" placeholder="留空恢复原仓库"><button class="btn btn-primary btn-block">保存</button></div>');b.querySelector('input').value=Settings.get('repositoryUrl','');var sh=sheet({title:'模块仓库地址',body:b,center:true});b.querySelector('button').onclick=function(){var v=b.querySelector('input').value.trim();if(v&&!/^https:\/\//i.test(v)){toast('请输入 HTTPS 地址');return;}Settings.set('repositoryUrl',v);sh.close();toast('已保存，请重新打开在线仓库');};}}));
   g4.appendChild(setItem({ icon: "info", label: "关于", arrow: true, onClick: function () { Router.push("about"); } }));
   g4.appendChild(setItem({icon:"info",label:"检查软件更新",sub:"获取远程公告与最新版本",arrow:true,onClick:function(){RemoteApp.check(true);}}));
@@ -1004,10 +1005,12 @@ function renderOnline(content, sh) {
     if(!active())return;
     state.items = items || [];
     render();
+    if(App.platform==="web")call("network.status",{}).then(function(n){if(active()&&n.index.source!=="live"){var hint=el('<div class="hint" style="padding:8px;overflow-wrap:anywhere"></div>');hint.textContent="当前显示仓库快照（非实时）："+(n.index.time?new Date(n.index.time).toLocaleString():"日期未知")+"。在线接口暂不可用。";content.prepend(hint);}}).catch(function(){});
   }).catch(function (e) {
     if(!active())return;
     content.innerHTML = "";
     content.appendChild(errorView("仓库加载失败：" + e.message, function () { renderOnline(content, sh); }));
+    if(App.platform==="web"){var cfg=el('<button class="btn btn-primary btn-block">网络设置 / 连接检测</button>');cfg.onclick=function(){showNetworkSettings(function(){renderOnline(content,sh);});};content.appendChild(cfg);}
   });
   function render() {
     if(!active())return;

@@ -1,0 +1,8 @@
+name = "youmu-network"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+[vars]
+# Replace with your actual Pages origin (without repo path or trailing slash).
+ALLOWED_ORIGINS = "https://YOUR-NAME.github.io"
+# Add only authorized upstream API/media domains; no universal wildcard.
+ALLOWED_HOSTS = "pub-eb04bc07615c478999ef6ea4cc366e3b.r2.dev,raw.githubusercontent.com,cdn.jsdelivr.net,fastly.jsdelivr.net,api.dandanplay.net"

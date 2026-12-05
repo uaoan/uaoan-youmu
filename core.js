@@ -119,6 +119,7 @@ function normalizeImage(url, ref) {
 }
 function px(url, ref, noRef) {
   url = normalizeImage(url, ref);
+  if(App.platform==="web"&&url&&!/^data:image\//i.test(url)&&window.WebBridge)return noRef?url:WebBridge.imageUrl(url,ref);
   if (!url || /^data:image\//i.test(url) || !App.proxyBase || url.indexOf(App.proxyBase + "/") === 0) return url;
   if (!ref && !noRef) { try { ref = /doubanio\.com/.test(url) ? "https://movie.douban.com/" : new URL(url).origin + "/"; } catch (_) {} }
   var out = App.proxyBase + "/p?t=" + encodeURIComponent(App.info.proxyToken || "") + "&img=1&u=" + b64url(url);
