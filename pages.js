@@ -154,6 +154,7 @@ Pages.home = function (root, params, entry) {
       state.loading = false;
       box.innerHTML = "";
       box.appendChild(errorView("加载失败：" + e.message, function () { loadCatalog(true); }));
+      if(App.platform==="web"){var netBtn=el('<button class="btn btn-primary">网络设置 / 连接检测</button>');netBtn.onclick=function(){showNetworkSettings(function(){loadCatalog(true);});};box.appendChild(netBtn);}
     });
   }
 

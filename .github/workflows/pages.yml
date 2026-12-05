@@ -1,10 +1,8 @@
-name: Deploy Pages with repository snapshot
+name: Deploy Youmu Pages and network relay
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '17 */12 * * *'
 permissions:
   contents: read
   pages: write
@@ -15,20 +13,48 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - name: Refresh real repository snapshot
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Validate credentials and create relay configuration
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
+          EXTRA_HOSTS: ${{ vars.YOUMU_ALLOWED_HOSTS }}
+        run: |
+          test -n "$CF_TOKEN" && test -n "$CF_ACCOUNT" || { echo '::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to Actions secrets. See README.md.'; exit 1; }
+          python3 scripts/configure-deploy.py worker
+      - name: Deploy network relay
+        id: relay
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: relay
+          command: deploy --config wrangler.generated.json
+      - name: Verify live relay before publishing
+        env:
+          RELAY_URL: ${{ steps.relay.outputs.deployment-url }}
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
+        run: python3 scripts/check-deployment.py
+      - name: Refresh real repository snapshot (optional)
         run: python3 scripts/refresh-repository.py
         continue-on-error: true
-      - name: Prepare site
+      - name: Prepare static site with actual relay URL
+        env:
+          RELAY_URL: ${{ steps.relay.outputs.deployment-url }}
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
         run: |
           mkdir -p /tmp/youmu-site
           cp *.html *.js *.css *.svg *.json .nojekyll /tmp/youmu-site/
           cp -r vendor /tmp/youmu-site/
+          python3 scripts/configure-deploy.py site /tmp/youmu-site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/youmu-site
