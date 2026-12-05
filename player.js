@@ -816,9 +816,15 @@ Player.mount = function (root, params) {
     video.removeAttribute("src");
     video.load();
     setLoading(true);
-    mediaUrl(media).then(function (prepared) {
+    mediaUrl(media).then(async function(prepared){
+      if(App.platform!=="web"||!window.WebBridge||!WebBridge.isRelayMedia(prepared.url))return prepared;
+      var info=await call("proxy.probe",{url:prepared.url});
+      if(info&&info.hls&&!prepared.hls){var u=new URL(prepared.url);u.searchParams.set("hls","1");prepared.url=u.href;prepared.hls=true;}
+      return prepared;
+    }).then(function (prepared) {
       var url = prepared.url;
       if (st.destroyed || attachId !== st.attachId) return;
+      clearTimeout(st.loadTimeout);st.loadTimeout=setTimeout(function(){if(!st.destroyed&&attachId===st.attachId&&!st.mediaReady)failLine("媒体已响应，但播放器未取得有效视频数据；检查播放列表、分片、编码和域名授权");},45000);
       st.url = url;st.meter=prepared.meter||null;st.preparedHls=!!prepared.hls; st.transitioning=false;
       var engine=desktop||App.platform==="web"?"web":Settings.get("playerEngine","web");
       if(!desktop&&engine==="exo"){
@@ -845,9 +851,11 @@ Player.mount = function (root, params) {
         hls.on(Hls.Events.ERROR, function (evt, data) {
           if (st.destroyed || attachId !== st.attachId) return;
           if (data.fatal) {
+            var response=data.response||{},status=Number(response.code)||0;
+            if(status>=400&&status<500||status===502){var detail=String(response.text||"").slice(0,300);var msg="HLS 请求失败：HTTP "+status+(detail?" · "+detail:" · "+(data.details||""));if(window.WebBridge&&WebBridge.recordMediaIssue)WebBridge.recordMediaIssue(data.url||data.frag&&data.frag.url||url,msg);failLine(msg);return;}
             if (recoveries++ < 2 && data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
             else if (recoveries <= 2 && data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-            else failLine("HLS 播放失败：" + (data.details || data.type));
+            else {var msg="HLS 播放失败："+(data.details||data.type);if(window.WebBridge&&WebBridge.recordMediaIssue)WebBridge.recordMediaIssue(data.url||data.frag&&data.frag.url||url,msg);failLine(msg);}
           }
         });
         hls.on(Hls.Events.MANIFEST_PARSED, function () {
@@ -943,6 +951,7 @@ Player.mount = function (root, params) {
   video.addEventListener("loadedmetadata", function () {
     if (st.destroyed || st.transitioning || !video.currentSrc || (!native && !st.hls && !video.getAttribute("src"))) return;
     clearTimeout(st.loadTimeout); st.mediaReady = true;
+    if(!native&&video.readyState<3){var currentAttach=st.attachId;st.loadTimeout=setTimeout(function(){if(!st.destroyed&&currentAttach===st.attachId&&video.readyState<3)failLine("已获取视频信息，但首帧数据加载超时；检查媒体分片及 CDN 请求");},45000);}
     if(native?nativeState.state===3:video.readyState>=3)setLoading(false);
     renderProgress();
     video.playbackRate = st.boosted ? video.playbackRate : st.speed;
@@ -983,9 +992,9 @@ Player.mount = function (root, params) {
   });
   video.addEventListener("play", function(){updatePlayUI();pipState();if(audioGraph)audioGraph.ac.resume().catch(function(){});});
   video.addEventListener("pause", function () { updatePlayUI(); saveNow(); pipState(); });
-  video.addEventListener("playing", function () { if(!st.transitioning){setLoading(false);updatePlayUI();pipState();} });
+  video.addEventListener("playing", function () { if(!st.transitioning){clearTimeout(st.loadTimeout);setLoading(false);updatePlayUI();pipState();} });
   video.addEventListener("waiting", function () { if(!st.transitioning)setLoading(true); });
-  video.addEventListener("canplay", function () { if(!st.transitioning)setLoading(false); });
+  video.addEventListener("canplay", function () { if(!st.transitioning){clearTimeout(st.loadTimeout);setLoading(false);} });
   video.addEventListener("ended", function () {
     if(st.transitioning||!st.mediaReady||st.destroyed)return;
     saveNow();

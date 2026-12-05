@@ -1,4 +1,4 @@
-importScripts('network-config.js?v=3','network-common.js?v=3');
+importScripts('network-config.js?v=4','network-common.js?v=4');
 /* API-1 synchronous host runs off the UI thread; browser CORS still applies. */
 const nativeConsole=self.console;
 const encode=new TextEncoder(),decode=new TextDecoder();
